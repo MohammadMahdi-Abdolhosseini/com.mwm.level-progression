@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Publish progression changes only after a successful save, serialize concurrent writes, and isolate returned level records.
+
 ## [0.1.0] - 2026-11-29
 
 - Added current-level selection, sequential unlocks, completion tracking, and optional best-of-three-star scoring.

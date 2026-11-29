@@ -15,7 +15,8 @@ namespace Mwm.LevelProgression
         private readonly SaveAddress address;
         private readonly int levelCount;
         private readonly int starCount;
-        private LevelProgressionData data;
+        private readonly SemaphoreSlim mutationGate = new SemaphoreSlim(1, 1);
+        private volatile LevelProgressionData data;
 
         public int LevelCount => levelCount;
         public int StarCount => starCount;
@@ -37,23 +38,35 @@ namespace Mwm.LevelProgression
 
         public async Task LoadAsync(CancellationToken cancellationToken = default)
         {
-            SaveReadResult<LevelProgressionData> result = await store.LoadAsync<LevelProgressionData>(address, cancellationToken);
-            data = result.Found && result.Value != null ? Normalize(result.Value) : CreateNew();
-            if (!result.Found || result.Value == null)
-                await SaveAsync(cancellationToken);
+            await mutationGate.WaitAsync(cancellationToken);
+            try
+            {
+                SaveReadResult<LevelProgressionData> result = await store.LoadAsync<LevelProgressionData>(address, cancellationToken);
+                LevelProgressionData candidate = result.Found && result.Value != null
+                    ? Normalize(Clone(result.Value))
+                    : CreateNew();
+                if (!result.Found || result.Value == null)
+                    await store.SaveAsync(address, candidate, cancellationToken);
+                data = candidate;
+            }
+            finally { mutationGate.Release(); }
         }
 
         public async Task<bool> SelectLevelAsync(int index, CancellationToken cancellationToken = default)
         {
-            EnsureLoaded();
-            if (!IsValidIndex(index) || index > data.HighestUnlockedLevelIndex)
-                return false;
-            if (data.CurrentLevelIndex == index)
+            await mutationGate.WaitAsync(cancellationToken);
+            try
+            {
+                LevelProgressionData current = EnsureLoaded();
+                if (!IsValidIndex(index) || index > current.HighestUnlockedLevelIndex) return false;
+                if (current.CurrentLevelIndex == index) return true;
+                LevelProgressionData candidate = Clone(current);
+                candidate.CurrentLevelIndex = index;
+                await store.SaveAsync(address, candidate, cancellationToken);
+                data = candidate;
                 return true;
-
-            data.CurrentLevelIndex = index;
-            await SaveAsync(cancellationToken);
-            return true;
+            }
+            finally { mutationGate.Release(); }
         }
 
         public bool IsUnlocked(int index) => IsValidIndex(index) && index <= EnsureLoaded().HighestUnlockedLevelIndex;
@@ -61,29 +74,51 @@ namespace Mwm.LevelProgression
         public LevelProgress GetProgress(int index)
         {
             if (!IsValidIndex(index)) throw new ArgumentOutOfRangeException(nameof(index));
-            return EnsureLoaded().Levels[index];
+            return CloneProgress(EnsureLoaded().Levels[index]);
         }
 
         public async Task CompleteLevelAsync(int index, int earnedStars = -1, CancellationToken cancellationToken = default)
         {
-            EnsureLoaded();
-            if (!IsValidIndex(index)) throw new ArgumentOutOfRangeException(nameof(index));
-            if (index > data.HighestUnlockedLevelIndex) throw new InvalidOperationException("A locked level cannot be completed.");
-            if (starCount == 0 && earnedStars > 0)
-                throw new ArgumentException("Stars are disabled for this progression service.", nameof(earnedStars));
-            if (starCount > 0 && (earnedStars < -1 || earnedStars > starCount))
-                throw new ArgumentOutOfRangeException(nameof(earnedStars), "Earned stars must be between zero and the configured star count.");
+            await mutationGate.WaitAsync(cancellationToken);
+            try
+            {
+                LevelProgressionData current = EnsureLoaded();
+                if (!IsValidIndex(index)) throw new ArgumentOutOfRangeException(nameof(index));
+                if (index > current.HighestUnlockedLevelIndex) throw new InvalidOperationException("A locked level cannot be completed.");
+                if (starCount == 0 && earnedStars > 0)
+                    throw new ArgumentException("Stars are disabled for this progression service.", nameof(earnedStars));
+                if (starCount > 0 && (earnedStars < -1 || earnedStars > starCount))
+                    throw new ArgumentOutOfRangeException(nameof(earnedStars), "Earned stars must be between zero and the configured star count.");
 
-            LevelProgress progress = data.Levels[index];
-            progress.Completed = true;
-            if (starCount > 0 && earnedStars >= 0)
-                progress.BestStars = Math.Max(progress.BestStars, earnedStars);
-            if (index == data.HighestUnlockedLevelIndex && index + 1 < levelCount)
-                data.HighestUnlockedLevelIndex++;
-            await SaveAsync(cancellationToken);
+                LevelProgressionData candidate = Clone(current);
+                LevelProgress progress = candidate.Levels[index];
+                progress.Completed = true;
+                if (starCount > 0 && earnedStars >= 0)
+                    progress.BestStars = Math.Max(progress.BestStars, earnedStars);
+                if (index == candidate.HighestUnlockedLevelIndex && index + 1 < levelCount)
+                    candidate.HighestUnlockedLevelIndex++;
+                await store.SaveAsync(address, candidate, cancellationToken);
+                data = candidate;
+            }
+            finally { mutationGate.Release(); }
         }
 
-        private async Task SaveAsync(CancellationToken cancellationToken) => await store.SaveAsync(address, data, cancellationToken);
+        private static LevelProgressionData Clone(LevelProgressionData source)
+        {
+            var copy = new LevelProgressionData
+            {
+                CurrentLevelIndex = source.CurrentLevelIndex,
+                HighestUnlockedLevelIndex = source.HighestUnlockedLevelIndex,
+                Levels = new System.Collections.Generic.List<LevelProgress>(source.Levels?.Count ?? 0)
+            };
+            if (source.Levels != null)
+                foreach (LevelProgress level in source.Levels)
+                    copy.Levels.Add(level == null ? null : CloneProgress(level));
+            return copy;
+        }
+
+        private static LevelProgress CloneProgress(LevelProgress level) =>
+            new LevelProgress { Completed = level.Completed, BestStars = level.BestStars };
 
         private LevelProgressionData EnsureLoaded()
         {
