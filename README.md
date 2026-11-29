@@ -2,7 +2,7 @@
 
 A Unity independent progression service for ordered level catalogs. It tracks the current selection, sequential unlocks, completion, and the best score from zero to three stars. Configure `starCount` as `0` for completion-only progression; in that mode star scores are not stored.
 
-Requires Unity 6.0 and [MWM Persistence](../com.mwm.persistence/README.md) 0.1.1. The package declares this dependency. For separate Git package installations, also install `com.mwm.persistence` into the consuming project's manifest.
+Requires Unity 6.0 and [MWM Persistence](https://github.com/MohammadMahdi-Abdolhosseini/com.mwm.persistence/tree/v0.1.1) 0.1.1. The package declares this dependency. For separate Git package installations, also install `com.mwm.persistence` into the consuming project's manifest.
 
 ## Setup
 
