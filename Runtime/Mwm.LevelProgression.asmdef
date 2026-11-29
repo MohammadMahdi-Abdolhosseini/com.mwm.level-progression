@@ -1,0 +1,9 @@
+{
+  "name": "Mwm.LevelProgression",
+  "rootNamespace": "Mwm.LevelProgression",
+  "overrideReferences": true,
+  "noEngineReferences": true,
+  "references": [
+    "Mwm.Persistence"
+  ]
+}

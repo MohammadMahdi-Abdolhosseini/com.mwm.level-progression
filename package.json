@@ -1,0 +1,11 @@
+{
+  "name": "com.mwm.level-progression",
+  "version": "0.1.0",
+  "displayName": "MWM Level Progression",
+  "description": "Level selection, sequential unlocks, completion tracking, and optional three-star progress.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "dependencies": {
+    "com.mwm.persistence": "0.1.1"
+  }
+}

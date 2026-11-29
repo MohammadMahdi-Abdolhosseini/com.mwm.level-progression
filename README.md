@@ -1,0 +1,38 @@
+# MWM Level Progression
+
+A Unity independent progression service for ordered level catalogs. It tracks the current selection, sequential unlocks, completion, and the best score from zero to three stars. Configure `starCount` as `0` for completion-only progression; in that mode star scores are not stored.
+
+Requires Unity 6.0 and [MWM Persistence](../com.mwm.persistence/README.md) 0.1.1. The package declares this dependency. For separate Git package installations, also install `com.mwm.persistence` into the consuming project's manifest.
+
+## Setup
+
+Create the persistence adapter at the game's composition root and inject its `ISaveStore`. Call and await `LoadAsync` before reading or changing progression. The game owns its level catalog, mapping catalog entries to the zero-based indexes used here, and owns scene transitions and UI.
+
+```csharp
+var progression = new LevelProgressionService(saveStore, levelCount: catalog.Count, starCount: 3);
+await progression.LoadAsync();
+
+if (progression.IsUnlocked(levelIndex))
+    await progression.SelectLevelAsync(levelIndex);
+
+await progression.CompleteLevelAsync(levelIndex, earnedStars: 2);
+```
+
+Set `starCount: 0` and omit the score (or pass `-1`) when completing a level:
+
+```csharp
+var progression = new LevelProgressionService(saveStore, catalog.Count, starCount: 0);
+await progression.LoadAsync();
+await progression.CompleteLevelAsync(levelIndex);
+```
+
+The service unlocks the next level when the currently highest unlocked level is completed. Lower-level replays do not unlock past levels. Replaying levels retains the maximum star score and completion state. Indexes are zero-based and the first level is initially unlocked. The service persists a single snapshot at the supplied collection and key; choose stable values to preserve saved progress.
+
+## Ownership and lifecycle
+
+The game creates one service for the catalog and save store, awaits its load once during bootstrap, and passes it to game-owned UI and gameplay code. The service holds in-memory state and does not use Unity APIs. Persistence errors and cancellation are surfaced from `ISaveStore`; retry by calling the operation again. No scenes, prefabs, catalog assets, or UI are included.
+
+## Version
+
+Targets Unity 6.0. API and save snapshot introduced in 0.1.0. Verify on each player target used by the consuming project.
+
