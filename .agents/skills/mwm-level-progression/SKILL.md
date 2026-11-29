@@ -11,7 +11,7 @@ Create `LevelProgressionService` with an `ISaveStore` and a stable ordered catal
 
 ## Best practices
 
-A legacy game may keep the highest unlocked index in `highest_unlocked_level` and per-level stars and completion in separate saves. Preserve both in migration and validate catalog index mapping. Cobal's content entitlements need a separate policy. Inspect installed save retry semantics before relying on selection retries.
+A legacy game may keep the highest unlocked index in `highest_unlocked_level` and per-level stars and completion in separate saves. Preserve both in migration and validate catalog index mapping. Keep content entitlements in game-owned policy. When migrating older releases, verify selection retries against a failing save store.
 
 ## Verify the integration
 
