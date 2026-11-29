@@ -2,6 +2,7 @@
 
 ## [0.1.1] - 2026-11-29
 
+- Persist selection and completion changes before publishing the new state. Return a copy of level progress.
 - Add the package adoption skill and update the integration guidance.
 
 ## Unreleased
