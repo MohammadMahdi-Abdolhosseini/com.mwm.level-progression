@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1] - 2026-11-29
+
+- Add the package adoption skill and update the integration guidance.
+
 ## Unreleased
 
 - Publish progression changes only after a successful save, serialize concurrent writes, and isolate returned level records.
