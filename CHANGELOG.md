@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2] - 2026-12-05
+
+- Update the README and package adoption skill.
+
 ## [0.1.1] - 2026-11-29
 
 - Persist selection and completion changes before publishing the new state. Return a copy of level progress.

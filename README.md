@@ -36,3 +36,8 @@ The game creates one service for the catalog and save store, awaits its load onc
 
 Targets Unity 6.0. API and save snapshot introduced in 0.1.0. Verify on each player target used by the consuming project.
 
+## Adoption guide
+
+Wait for completion saves before refreshing the selector. Keep catalog indexes stable across updates or migrate existing saves when reordering levels.
+
+See the [package skill](.agents/skills/mwm-level-progression/SKILL.md) for implementation, migration, and verification guidance.
