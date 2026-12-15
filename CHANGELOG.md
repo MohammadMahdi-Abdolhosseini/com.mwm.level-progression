@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.3] - 2026-12-15
+
+- Add opt-in progression keyed by permanent level IDs, with inactive history and committed outcome replay.
+
 ## [0.1.2] - 2026-12-05
 
 - Update the README and package adoption skill.

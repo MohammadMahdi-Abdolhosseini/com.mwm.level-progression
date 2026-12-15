@@ -38,6 +38,27 @@ Targets Unity 6.0. API and save snapshot introduced in 0.1.0. Verify on each pla
 
 ## Adoption guide
 
+Use `KeyedLevelProgressionService` for catalogs that change order or temporarily remove levels. Give
+the keyed service its own save address. Supply a catalog version, permanent case-sensitive active IDs
+in campaign order, and a deterministic function that returns additional earned unlocks. The function
+receives recorded progress by ID and the active order. Completion and earned unlocks survive removal.
+If the current selection becomes unavailable or complete, the service makes the first active incomplete
+level playable and selects it. A null selection indicates all active levels are complete.
+
+```csharp
+var catalog = new KeyedLevelCatalog(catalogVersion, orderedLevelIds, resolveEarnedUnlocks);
+var progression = new KeyedLevelProgressionService(store, new SaveAddress("profile", "progress"), catalog);
+await progression.LoadAsync();
+await progression.CompleteLevelAsync(levelId);
+```
+
+Use `ApplyCommittedCompletionAsync` when replaying a game-validated persisted receipt. Supply the
+original level ID, score, and earned unlocks even if the level is inactive in the current catalog.
+Keep the game catalog and reward rules at the game boundary. For existing indexed saves, import only
+with the exact previous index-to-ID map. Keep that source data and use a separate keyed destination.
+Run `dotnet run --project Tests~/LevelProgression.Tests.csproj` from the package root for verified
+Windows .NET coverage.
+
 Wait for completion saves before refreshing the selector. Keep catalog indexes stable across updates or migrate existing saves when reordering levels.
 
 See the [package skill](.agents/skills/mwm-level-progression/SKILL.md) for implementation, migration, and verification guidance.

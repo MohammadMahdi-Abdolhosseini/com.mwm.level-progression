@@ -50,6 +50,39 @@ foreach (var levels in new System.Collections.Generic.List<LevelProgress>[] { nu
 
 Console.WriteLine("Progression retry, cancellation, concurrency, and legacy snapshot checks passed.");
 
+var keyedStore = new FakeStore();
+var keyed = await OpenKeyed("42", "7");
+await keyed.CompleteLevelAsync("42");
+foreach (var order in new[] { new[] { "7", "42" }, new[] { "7", "13", "42" }, new[] { "7", "13" }, new[] { "7", "42" } })
+{
+    keyed = await OpenKeyed(order);
+    Check(keyed.GetProgress("42").Completed && keyed.GetProgress("42").BestStars == -1, "History moved with the catalog position.");
+    Check(!keyed.GetProgress("7").Completed && keyed.IsPlayable("7") && keyed.SelectedLevelId == "7", "Playable level was lost.");
+}
+keyedStore.Fail = true;
+await ExpectThrows<IOException>(() => keyed.CompleteLevelAsync("7"));
+Check(!keyed.GetProgress("7").Completed, "Failed commit changed live keyed state.");
+await ExpectThrows<OperationCanceledException>(() => keyed.CompleteLevelAsync("7", cancellationToken: new CancellationToken(true)));
+keyedStore.Fail = false;
+await Task.WhenAll(keyed.CompleteLevelAsync("7"), keyed.CompleteLevelAsync("7"));
+Check(keyed.SelectedLevelId == null, "Completed campaign still has a selection.");
+keyed = await OpenKeyed();
+Check(keyed.SelectedLevelId == null && keyed.GetProgress("42").Completed, "Empty catalog lost history.");
+await ExpectThrows<ArgumentException>(() => OpenKeyed("42", "42"));
+await ExpectThrows<ArgumentException>(() => OpenKeyed(" "));
+keyed = await OpenKeyed("a", "A");
+await keyed.CompleteLevelAsync("a");
+Check(!keyed.GetProgress("A").Completed, "Level IDs were not compared ordinally.");
+Console.WriteLine("Keyed progression checks passed.");
+
+async Task<KeyedLevelProgressionService> OpenKeyed(params string[] ids)
+{
+    var catalog = new KeyedLevelCatalog("catalog:" + string.Join(",", ids), ids, (_, _) => Array.Empty<string>());
+    var service = new KeyedLevelProgressionService(keyedStore, new SaveAddress("profile", "keyed"), catalog);
+    await service.LoadAsync();
+    return service;
+}
+
 static async Task ExpectThrows<T>(Func<Task> action) where T : Exception
 {
     try { await action(); }
@@ -64,6 +97,7 @@ static void Check(bool condition, string message)
 
 sealed class FakeStore : ISaveStore
 {
+    private KeyedLevelProgressionData keyedData;
     public LevelProgressionData Data;
     public bool Fail;
     public TaskCompletionSource<bool> Hold;
@@ -77,11 +111,14 @@ sealed class FakeStore : ISaveStore
             throw new IOException("Injected write failure.");
         }
         if (Hold != null) await Hold.Task;
-        Data = (LevelProgressionData)(object)value;
+        if (value is KeyedLevelProgressionData keyed) keyedData = keyed;
+        else Data = (LevelProgressionData)(object)value;
     }
 
     public Task<SaveReadResult<T>> LoadAsync<T>(SaveAddress address, CancellationToken cancellationToken) =>
-        Task.FromResult(Data == null ? default : new SaveReadResult<T>((T)(object)Data));
+        Task.FromResult(typeof(T) == typeof(KeyedLevelProgressionData)
+            ? keyedData == null ? default : new SaveReadResult<T>((T)(object)keyedData)
+            : Data == null ? default : new SaveReadResult<T>((T)(object)Data));
 
     public Task<bool> DeleteAsync(SaveAddress address, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
